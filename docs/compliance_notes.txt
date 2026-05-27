@@ -1,0 +1,142 @@
+CortègeNav — Municipal Signal Preemption Compliance Notes
+Last updated: 2026-05-19 (me, 2:47am, don't ask)
+Related: CR-2291, internal thread "why is NFPA 1 section 18 like this"
+
+=======================================================================
+CRITICAL: READ BEFORE TOUCHING SIGNAL_PREEMPT MODULE
+=======================================================================
+
+These are RAW notes. Not legal advice. Not finalized. Nadia said she'd
+review but that was two weeks ago so I'm just shipping with this.
+
+-----------------------------------------------------------------------
+1. FEDERAL / BASELINE
+-----------------------------------------------------------------------
+
+- MUTCD (Manual on Uniform Traffic Control Devices) 2009 rev 2023:
+  Section 4D.27 covers preemption sequences. We are NOT fully compliant
+  with the recommended 6-second dwell time on approach phase. Currently
+  hardcoded to 4.5s because the test municipality (unnamed, see CR-2291)
+  said 6s caused "unacceptable delays." I hate this.
+
+- ADA requires lead time notifications for intersections near hospitals
+  and care facilities. TODO: implement this, blocked since March 2.
+  See also: CR-2291 sub-task #7 which nobody has touched.
+
+- FHWA preemption guidance updated Q1 2024 — I skimmed it. Most of it
+  doesn't apply to slow-moving procession routing but section 4.3.1
+  might bite us if we ever deploy in a state that adopted the new ITE
+  guidelines. Nota bene: Texas, Florida, Ohio have NOT adopted yet.
+  Check before any expansion. SERIOUSLY CHECK THIS.
+
+-----------------------------------------------------------------------
+2. STATE-LEVEL VARIATIONS (incomplete — only states we've tested in)
+-----------------------------------------------------------------------
+
+California:
+  - CVC 21462 — processions have right-of-way through signals IF a
+    peace officer or funeral lead car has initiated the sequence.
+    Our app initiates digitally. This is a GRAY AREA. CR-2291 was
+    opened specifically because of this. Still unresolved.
+  - DO NOT enable auto-preemption in CA deployments until CR-2291
+    is closed. Use advisory-only mode. See config flag:
+    PREEMPT_MODE=advisory
+  - SB-1263 (2023) mandates API disclosure to municipalities if
+    signal timing data is accessed. We need a disclosure modal.
+    Karlo drafted one but it's in the wrong repo, find it.
+
+Texas:
+  - More permissive. TTC (Texas Transportation Code) 545.440 is
+    our friend here. Procession escort exemptions are broad.
+  - BUT: some municipalities (Dallas, Houston) have LOCAL ordinances
+    that are stricter than state. Always check city-level.
+    Houston specifically has a 25-vehicle cap before they require
+    a police escort AND digital coordination is... ambiguous.
+    // todo: email Harris County traffic division, see if anyone replies
+
+Georgia:
+  - OCGA 40-6-76. Fairly standard. No known issues.
+  - NOTE: DeKalb County has its own signal infrastructure vendor
+    (Econolite) and their API does not support our preemption
+    call format. We fall back to manual advisory. This is fine for now
+    but NOT a long-term solution. Dmitri was looking at an adapter
+    layer, ask him if that's going anywhere.
+
+Illinois:
+  - 625 ILCS 5/11-1421 — processions must have flashing amber lights
+    on lead/tail vehicles. Our app does NOT verify this. It probably
+    should at least warn the user. Added to backlog somewhere.
+  - Chicago city ordinance additionally requires a permit for
+    processions exceeding 12 vehicles OR crossing a school zone.
+    We have the school zone detection. We do NOT have permit
+    verification. THIS IS A GAP. DO NOT DEPLOY IN CHICAGO
+    WITHOUT FIXING THIS OR WE WILL HEAR ABOUT IT.
+
+-----------------------------------------------------------------------
+3. SIGNAL PREEMPTION TECHNICAL REQUIREMENTS (per CR-2291 scope)
+-----------------------------------------------------------------------
+
+NFPA 1 Section 18 (2021 edition) references preemption for emergency
+vehicles. Funeral processions are NOT emergency vehicles. Do not
+conflate these. The confusion in the early CR-2291 discussion cost us
+like three weeks. They are different legal categories in every
+jurisdiction I've checked. Processions are "authorized" or "privileged"
+vehicles, not "emergency" vehicles. This matters for signal timing
+authority and liability.
+
+Preemption sequence we're targeting (advisory/compliant mode):
+  1. Procession lead vehicle pings our backend (interval: 300m ahead)
+  2. Backend calls municipal signal API with procession metadata
+     (vehicle count, estimated speed, route waypoints)
+  3. Signal controller extends green phase by dwell_extension_seconds
+     (currently: variable per municipality, see config/signal_params.yml)
+  4. Tail vehicle sends clearance ping → normal cycle resumes
+  5. If clearance ping missing after max_hold_time → auto-release
+     (max_hold_time default: 180s — this came from somewhere, CR-2291
+     comment thread I think, need to verify it's still the right number)
+
+KNOWN ISSUE: step 4 fails if tail vehicle loses GPS lock in a tunnel
+or parking garage adjacent to route. We have no fallback. The signal
+just holds until max_hold_time. Nobody has complained yet. 
+// это нормально пока, но когда-нибудь укусит нас
+
+ANOTHER KNOWN ISSUE: some municipal APIs require NTCIP 1202 v3
+protocol and we're sending v2 formatted requests. Works with most
+controllers (they're lenient) but NOT with newer Siemens units.
+Started seeing this in the Pittsburgh pilot. See CR-2291 comment #34.
+
+-----------------------------------------------------------------------
+4. LIABILITY / DISCLAIMER LANGUAGE (draft, not reviewed by legal)
+-----------------------------------------------------------------------
+
+Somewhere in the app we need language like:
+  "CortègeNav provides routing assistance only. Signal coordination
+   features are advisory. Compliance with local traffic laws and
+   ordinances is the responsibility of the procession coordinator
+   and/or licensed funeral director."
+
+Fatima said our current in-app text is too vague and wouldn't hold up.
+She's right but I haven't had time to fix it. CR-2291 sub-task #12.
+
+DO NOT REMOVE the existing disclaimer even though it's bad. 
+Something is better than nothing until legal reviews. 
+
+-----------------------------------------------------------------------
+5. OPEN ITEMS (as of me writing this at 3am)
+-----------------------------------------------------------------------
+
+[x] Basic MUTCD preemption sequence — done, janky but done
+[x] California advisory mode flag — done
+[ ] CA SB-1263 disclosure modal — NOT DONE (Karlo's draft, find it)
+[ ] Chicago permit gap — NOT DONE, DO NOT DEPLOY CHICAGO
+[ ] ADA lead-time notification — NOT DONE, CR-2291 sub-task #7
+[ ] Houston 25-vehicle cap warning — NOT DONE
+[ ] NTCIP v3 support (Siemens units) — NOT DONE, CR-2291 comment #34
+[ ] Tail vehicle tunnel fallback — NOT DONE, low priority for now
+[ ] Legal review of disclaimer language — waiting on Fatima
+[ ] Dmitri's DeKalb adapter — unknown status, ask him
+
+-----------------------------------------------------------------------
+// pourquoi est-ce que personne ne documente ces choses avant moi
+// I am so tired
+-----------------------------------------------------------------------

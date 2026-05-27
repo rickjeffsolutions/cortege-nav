@@ -1,0 +1,88 @@
+# cortege-nav .gitignore
+# last touched: late friday night, probably shouldn't have been coding
+# TODO: ask Renata if we need to ignore the .env.staging too
+
+# --- secrets / keys ---
+# Fatima said this is fine for now lol (it is not fine)
+.env
+.env.*
+!.env.example
+config/secrets.yml
+config/keys.local.js
+credentials.json
+serviceAccount.json
+
+# that one file I keep forgetting about. never again
+local_overrides.toml
+
+# --- build artifacts ---
+dist/
+build/
+out/
+*.o
+*.class
+*.pyc
+__pycache__/
+.cache/
+.parcel-cache/
+.next/
+.nuxt/
+
+# --- node ---
+node_modules/
+npm-debug.log*
+yarn-error.log
+.yarn/cache
+package-lock.json
+# pnpm-lock.yaml -- decommentar esto si migramos, ver ticket NAV-334
+
+# --- python venv (routecore uses python don't ask why) ---
+venv/
+.venv/
+env/
+*.egg-info/
+
+# --- os garbage ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# --- editor ---
+.idea/
+.vscode/settings.json
+*.swp
+*.swo
+.vim/
+
+# --- logs ---
+logs/
+*.log
+crash-*.txt
+# остальные логи пусть живут пока
+
+# --- the prolog experiments ---
+# не спрашивайте. три файла. они себя не назовут.
+experimental/prolog/
+*.pl
+# CR-2291: blocked since March 14. touching these will summon something.
+
+# --- routing engine temp files ---
+snapshots/
+route_cache/
+*.osm.pbf
+*.osm.bz2
+# these are huge and git-lfs is "coming soon" (it is not coming soon)
+
+# --- coverage / test artifacts ---
+coverage/
+.nyc_output/
+htmlcov/
+.pytest_cache/
+
+# --- misc ---
+TODO_local.md
+scratch/
+tmp/
+*.tmp
+*_backup.*
